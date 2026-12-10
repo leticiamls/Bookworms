@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct BookWormsApp: App {
-    @State private var store = AppStore()
+    @State private var store = AppStore(service: CloudKitBookwormsService())
 
     var body: some Scene {
         WindowGroup {

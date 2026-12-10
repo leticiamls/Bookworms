@@ -9,6 +9,10 @@ import Foundation
 enum BookwormsError: LocalizedError {
     case invalidInviteCode
     case challengeNotFound
+    case noActiveChallenge
+    case notSignedIn
+    case offline
+    case cloudUnavailable
     
     var errorDescription: String? {
         switch self {
@@ -16,6 +20,14 @@ enum BookwormsError: LocalizedError {
             "Digite um código válido com 6 caracteres."
         case .challengeNotFound:
             "Nenhum desafio encontrado com esse código."
+        case .noActiveChallenge:
+            "Entre em um desafio antes de fazer check-in."
+        case .notSignedIn:
+            "Entre no iCloud nos Ajustes do iPhone para usar o Bookworms."
+        case .offline:
+            "Sem conexão com a internet. Tente de novo."
+        case .cloudUnavailable:
+            "Não foi possível falar com o iCloud agora. Tente de novo em instantes."
         }
     }
 }
@@ -24,8 +36,36 @@ actor MockBookwormsService: BookWormsServiceProtocol {
     private var currentUser: User?
     private var challenges: [Challenge] = []
     private var checkIns: [CheckIn] = []
+    private let isPersistent: Bool
+
+    private nonisolated struct Snapshot: Codable {
+        var currentUser: User?
+        var challenges: [Challenge]
+        var checkIns: [CheckIn]
+    }
+
+    private static var fileURL: URL {
+        URL.documentsDirectory.appending(path: "bookworms-mock.json")
+    }
+
+    private func persist() {
+        guard isPersistent else { return }
+        let snapshot = Snapshot(currentUser: currentUser, challenges: challenges, checkIns: checkIns)
+        try? JSONEncoder().encode(snapshot).write(to: Self.fileURL, options: .atomic)
+    }
     
-    init(seeded: Bool = true) {
+    init(seeded: Bool = true, persistent: Bool = true) {
+        self.isPersistent = persistent
+
+        if persistent,
+           let data = try? Data(contentsOf: Self.fileURL),
+           let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) {
+            currentUser = snapshot.currentUser
+            challenges = snapshot.challenges
+            checkIns = snapshot.checkIns
+            return
+        }
+
         guard seeded else { return }
         
         let host = User(id: UUID(), name: "Lucas Rocha", avatarData: nil)
@@ -42,7 +82,8 @@ actor MockBookwormsService: BookWormsServiceProtocol {
 
         self.checkIns = [
             CheckIn(id: UUID(), challengeID: sample.id, userID: friend.id,
-                    bookTitle: "A Hora da Estrela", pagesRead: 32,
+                    bookTitle: "A Hora da Estrela", bookAuthor: "Clarice Lispector",
+                    postTitle: "Que final!", pagesRead: 32,
                     quote: "Tudo no mundo começou com um sim.",
                     photoData: nil, createdAt: now.addingTimeInterval(-20 * 60)),
             CheckIn(id: UUID(), challengeID: sample.id, userID: host.id,
@@ -63,6 +104,7 @@ actor MockBookwormsService: BookWormsServiceProtocol {
     
     func saveUser(_ user: User) async throws -> User {
         currentUser = user
+        persist()
         return user
     }
     func fetchActiveChallenge(for userID: UUID) async throws -> Challenge? {
@@ -91,6 +133,7 @@ actor MockBookwormsService: BookWormsServiceProtocol {
             members: [creator]
         )
         challenges.append(newChallenge)
+        persist()
         return newChallenge
     }
     
@@ -105,6 +148,7 @@ actor MockBookwormsService: BookWormsServiceProtocol {
         if !challenges[index].members.contains(where: { $0.id == user.id }) {
             challenges[index].members.append(user)
         }
+        persist()
         return challenges[index]
     }
     
@@ -114,6 +158,7 @@ actor MockBookwormsService: BookWormsServiceProtocol {
     
     func createCheckIn(_ checkIn: CheckIn) async throws -> CheckIn {
         checkIns.insert(checkIn, at: 0)
+        persist()
         return checkIn
     }
 }

@@ -17,10 +17,7 @@ struct ChallengeCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("DESAFIO ATIVO")
-                        .font(.caption.weight(.semibold))
-                        .opacity(0.8)
+                VStack(alignment: .center, spacing: 4) {
                     Text(challenge.title)
                         .font(.title2.bold())
                         .lineLimit(2)
@@ -38,19 +35,13 @@ struct ChallengeCardView: View {
                     .opacity(0.9)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                ProgressView(value: challenge.timeProgress())
-                    .tint(.white)
-                Text(daysRemainingText)
-                    .font(.footnote.weight(.medium))
-                    .opacity(0.9)
-            }
+            
         }
         .foregroundStyle(.white)
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            LinearGradient(colors: [.green, .green.opacity(0.75)],
+            LinearGradient(colors: [.bwGreen, .bwGreen.opacity(0.85)],
                            startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: 24, style: .continuous)
         )
@@ -76,14 +67,6 @@ struct ChallengeCardView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Copiar código de convite \(challenge.inviteCode)")
-    }
-
-    private var daysRemainingText: String {
-        switch challenge.daysRemaining() {
-        case 0: "Último dia!"
-        case 1: "Falta 1 dia"
-        case let days: "Faltam \(days) dias"
-        }
     }
 }
 

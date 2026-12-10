@@ -48,7 +48,7 @@ struct OnboardingView: View {
                         .font(.callout)
                         .foregroundStyle(.white)
                         .padding(10)
-                        .background(.green, in: Circle())
+                        .background(.bwGreen, in: Circle())
                         .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 3))
                 }
             }
@@ -80,11 +80,11 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.green)
             .controlSize(.large)
             .disabled(!canContinue)
         }
         .padding(24)
+        .background(.bwBackground)
         .task(id: photoItem) {
             await loadPhoto(from: photoItem)
         }
@@ -118,5 +118,5 @@ struct OnboardingView: View {
 
 #Preview {
     OnboardingView()
-        .environment(AppStore(service: MockBookwormsService(seeded: false)))
+        .environment(AppStore(service: MockBookwormsService(seeded: false, persistent: false)))
 }

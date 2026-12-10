@@ -44,6 +44,8 @@ struct CheckIn: Identifiable, Codable, Hashable, Sendable {
     let challengeID: UUID
     let userID: UUID
     var bookTitle: String
+    var bookAuthor: String? = nil
+    var postTitle: String? = nil
     var pagesRead: Int
     var quote: String?
     var photoData: Data?
@@ -116,5 +118,24 @@ extension Challenge {
         Código: \(inviteCode)
         Link: \(inviteURL.absoluteString)
         """
+    }
+}
+
+struct Book: Hashable, Codable, Sendable {
+    var title: String
+    var author: String?
+}
+
+extension CheckIn {
+    var book: Book { Book(title: bookTitle, author: bookAuthor) }
+}
+
+extension Challenge {
+    var daysRemainingText: String {
+        switch daysRemaining() {
+        case 0: "Último dia!"
+        case 1: "Falta 1 dia"
+        case let days: "Faltam \(days) dias"
+        }
     }
 }
