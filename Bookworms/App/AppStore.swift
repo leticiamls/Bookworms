@@ -8,7 +8,7 @@ import Foundation
 import Observation
 
 enum AppRoute: Equatable {
-    case loading, onboarding, noChallenge, main
+    case loading, onboarding, noChallenge, main, offline
 }
 
 @MainActor
@@ -20,6 +20,7 @@ final class AppStore {
     var currentUser: User?
     var activeChallenge: Challenge?
     var checkIns: [CheckIn] = []
+    var isViewingPost = false
 
     let service: any BookWormsServiceProtocol
 
@@ -68,16 +69,21 @@ final class AppStore {
     }
     
     func bootstrap() async {
+        route = .loading
         guard let user = try? await service.fetchCurrentUser() else {
             route = .onboarding
             return
         }
         currentUser = user
 
-        if let challenge = try? await service.fetchActiveChallenge(for: user.id) {
-            await enterChallenge(challenge)
-        } else {
-            route = .noChallenge
+        do {
+            if let challenge = try await service.fetchActiveChallenge(for: user.id) {
+                await enterChallenge(challenge)
+            } else {
+                route = .noChallenge
+            }
+        } catch {
+            route = .offline
         }
     }
 
@@ -103,17 +109,26 @@ final class AppStore {
         route = .main
     }
 
-    func addCheckIn(bookTitle: String, pagesRead: Int, quote: String?, photoData: Data?) async throws -> CheckIn {
+    func addCheckIn(
+        book: Book,
+        pagesRead: Int,
+        postTitle: String?,
+        quote: String?,
+        photoData: Data?
+    ) async throws -> CheckIn {
         guard let user = currentUser, let challenge = activeChallenge else {
-            throw NSError(domain: "BookWorms", code: 1)
+            throw BookwormsError.noActiveChallenge
         }
         let draft = CheckIn(
             id: UUID(),
             challengeID: challenge.id,
             userID: user.id,
-            bookTitle: bookTitle,
+            bookTitle: book.title,
+            bookAuthor: book.author.nilIfBlank,
+            bookTotalPages: book.totalPages,
+            postTitle: postTitle.nilIfBlank,
             pagesRead: pagesRead,
-            quote: quote?.isEmpty == true ? nil : quote,
+            quote: quote.nilIfBlank,
             photoData: photoData,
             createdAt: .now
         )
@@ -124,27 +139,44 @@ final class AppStore {
 
     // MARK: - Dados Derivados (Alimentam Home, Leaderboard e Perfil)
 
-    /// Ranking ordenado (Top 3 = prefix(3), lista 4º+ = dropFirst(3))
+    /// Livros do usuário atual, do mais recente para o mais antigo, sem repetir.
+    var currentUserBooks: [Book] {
+        guard let id = currentUser?.id else { return [] }
+        var seen = Set<Book>()
+        return checkIns
+            .filter { $0.userID == id }
+            .sorted { $0.createdAt > $1.createdAt }
+            .map(\.book)
+            .filter { seen.insert($0).inserted }
+    }
+    
+    /// Ranking: mais páginas primeiro. Empate: ordem alfabética.
     var leaderboard: [ParticipantStats] {
         guard let challenge = activeChallenge else { return [] }
         let grouped = Dictionary(grouping: checkIns, by: \.userID)
 
-        let unsorted = challenge.members.map { member -> (User, Int, Int, Int) in
-            let userCheckIns = grouped[member.id] ?? []
-            let count = userCheckIns.count
-            let pages = userCheckIns.reduce(0) { $0 + $1.pagesRead }
-            let streak = Self.calculateStreak(from: userCheckIns)
-            return (member, count, pages, streak)
-        }
-        .sorted { ($0.1, $0.2) > ($1.1, $1.2) } // Desempate por páginas lidas
+        let sorted = challenge.members
+            .map { member in
+                let userCheckIns = grouped[member.id] ?? []
+                return (
+                    user: member,
+                    checkIns: userCheckIns.count,
+                    pages: userCheckIns.reduce(0) { $0 + $1.pagesRead },
+                    streak: Self.calculateStreak(from: userCheckIns)
+                )
+            }
+            .sorted {
+                if $0.pages != $1.pages { return $0.pages > $1.pages }
+                return $0.user.name.localizedCompare($1.user.name) == .orderedAscending
+            }
 
-        return unsorted.enumerated().map { index, item in
+        return sorted.enumerated().map { index, item in
             ParticipantStats(
-                user: item.0,
+                user: item.user,
                 rank: index + 1,
-                totalCheckIns: item.1,
-                totalPages: item.2,
-                currentStreak: item.3
+                totalCheckIns: item.checkIns,
+                totalPages: item.pages,
+                currentStreak: item.streak
             )
         }
     }
@@ -170,6 +202,18 @@ final class AppStore {
     func author(for checkIn: CheckIn) -> User? {
         activeChallenge?.members.first { $0.id == checkIn.userID }
     }
+    
+    func bookProgress(at checkIn: CheckIn) -> (read: Int, total: Int)? {
+        guard let total = checkIn.bookTotalPages, total > 0 else { return nil }
+        let read = checkIns
+            .filter {
+                $0.userID == checkIn.userID
+                && $0.bookTitle.localizedCaseInsensitiveCompare(checkIn.bookTitle) == .orderedSame
+                && $0.createdAt <= checkIn.createdAt
+            }
+            .reduce(0) { $0 + $1.pagesRead }
+        return (min(read, total), total)
+    }
 
     private static func calculateStreak(from checkIns: [CheckIn]) -> Int {
         let cal = Calendar.current
@@ -188,5 +232,40 @@ final class AppStore {
             cursor = prev
         }
         return streak
+    }
+    
+    // MARK: - Comentários
+
+    func fetchComments(for checkIn: CheckIn) async throws -> [Comment] {
+        try await service.fetchComments(checkInID: checkIn.id)
+    }
+
+    func addComment(_ text: String, to checkIn: CheckIn) async throws -> Comment {
+        guard let user = currentUser else { throw BookwormsError.noActiveChallenge }
+        let comment = Comment(
+            id: UUID(),
+            checkInID: checkIn.id,
+            userID: user.id,
+            text: text.trimmingCharacters(in: .whitespacesAndNewlines),
+            createdAt: .now
+        )
+        return try await service.createComment(comment)
+    }
+
+    func member(id: UUID) -> User? {
+        activeChallenge?.members.first { $0.id == id }
+    }
+    
+    /// Recarrega o desafio (novos membros) e os check-ins, sem apagar nada se falhar.
+    func refresh() async {
+        guard let user = currentUser, activeChallenge != nil else { return }
+
+        if let challenge = try? await service.fetchActiveChallenge(for: user.id) {
+            activeChallenge = challenge
+        }
+        if let id = activeChallenge?.id,
+           let fresh = try? await service.fetchCheckIns(challengeID: id) {
+            checkIns = fresh
+        }
     }
 }

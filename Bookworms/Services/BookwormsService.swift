@@ -19,4 +19,8 @@ nonisolated protocol BookWormsServiceProtocol: Sendable {
     // Check-in
     func fetchCheckIns(challengeID: UUID) async throws -> [CheckIn]
     func createCheckIn(_ checkIn: CheckIn) async throws -> CheckIn
+    
+    // Comentários
+    func fetchComments(checkInID: UUID) async throws -> [Comment]
+    func createComment(_ comment: Comment) async throws -> Comment
 }

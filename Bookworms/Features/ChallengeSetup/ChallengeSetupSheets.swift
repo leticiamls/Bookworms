@@ -7,209 +7,105 @@
 import SwiftUI
 import UIKit
 
-struct CreateChallengeSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var title = ""
-    @State private var endDate = Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now
-    @State private var targetCheckIns = 20
-    @State private var isSubmitting = false
-    @State private var errorMessage: String?
-    @State private var createdChallenge: Challenge?
-
-    private var canSubmit: Bool {
-        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSubmitting
-    }
-
-    var body: some View {
-        NavigationStack {
-            if let challenge = createdChallenge {
-                InviteCreatedSuccessView(challenge: challenge) {
-                    Task {
-                        await store.enterChallenge(challenge)
-                        dismiss()
-                    }
-                }
-                .interactiveDismissDisabled()
-            } else {
-                Form {
-                    Section("Detalhes do Desafio") {
-                        TextField("Ex: Desafio de Natal", text: $title)
-                        DatePicker(
-                            "Data final",
-                            selection: $endDate,
-                            in: Calendar.current.date(byAdding: .day, value: 1, to: .now)!...,
-                            displayedComponents: .date
-                        )
-                        Stepper("Meta: \(targetCheckIns) check-ins", value: $targetCheckIns, in: 3...365)
-                    }
-
-                    if let errorMessage {
-                        Section {
-                            Text(errorMessage).foregroundStyle(.red)
-                        }
-                    }
-                }
-                .navigationTitle("Novo Desafio")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancelar") { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Criar") { create() }
-                            .disabled(!canSubmit)
-                    }
-                }
-            }
-        }
-    }
-
-    private func create() {
-        isSubmitting = true
-        errorMessage = nil
-        Task {
-            do {
-                createdChallenge = try await store.createChallenge(
-                    title: title,
-                    endDate: endDate,
-                    targetCheckIns: targetCheckIns
-                )
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-            isSubmitting = false
-        }
-    }
-}
-
-/// Exibido logo após criar o desafio (e reutilizável no botão "Convidar" da Home)
+/// Exibido logo após criar o desafio.
 struct InviteCreatedSuccessView: View {
     let challenge: Challenge
     let onDone: () -> Void
     @State private var copied = false
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            Label("Grupo criado!", systemImage: "checkmark")
+                .font(.bwBold(15))
+                .foregroundStyle(.bwGreen)
 
-            Image(systemName: "party.popper.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(.tint)
-
-            VStack(spacing: 8) {
-                Text("Desafio criado!")
-                    .font(.title2.bold())
-                Text("Compartilhe o código ou link abaixo para convidar seus amigos.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            // Box do código de 6 caracteres
-            VStack(spacing: 8) {
-                Text(challenge.inviteCode)
-                    .font(.system(size: 32, weight: .bold, design: .monospaced))
-                    .tracking(4)
-
-                Button {
-                    UIPasteboard.general.string = challenge.inviteCode
-                    copied = true
-                } label: {
-                    Label(copied ? "Código copiado!" : "Copiar código", systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.footnote.weight(.medium))
-                }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity)
-            .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
-
-            ShareLink(item: challenge.inviteShareText) {
-                Label("Compartilhar convite", systemImage: "square.and.arrow.up")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-
-            Button("Ir para o desafio", action: onDone)
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-
-            Spacer()
-        }
-        .padding(24)
-    }
-}
-
-struct JoinChallengeSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var code = ""
-    @State private var isSubmitting = false
-    @State private var errorMessage: String?
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 20) {
-                Text("Digite o código de 6 caracteres recebido no convite.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-
-                TextField("NATAL7", text: $code)
-                    .font(.system(size: 28, weight: .bold, design: .monospaced))
-                    .multilineTextAlignment(.center)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .padding()
-                    .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-                    .onChange(of: code) { _, newValue in
-                        let clean = InviteHelper.normalize(newValue)
-                        code = String(clean.prefix(6))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("O PRIMEIRO\nCAPÍTULO É SEU.")
+                            .font(.bwDisplay(28))
+                            .foregroundStyle(.bwText)
+                        Text("Agora é só chamar quem vai ler junto.")
+                            .font(.bwBody())
+                            .foregroundStyle(.secondary)
                     }
 
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
+                    challengeCard
+                    codeCard
 
-                Button {
-                    join()
-                } label: {
-                    Text(isSubmitting ? "Entrando..." : "Entrar no Desafio")
-                        .frame(maxWidth: .infinity)
+                    Text("Compartilhe o código com sua turma para entrar neste desafio.")
+                        .font(.bwBody())
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(code.count != 6 || isSubmitting)
+                .padding(.top, 16)
+            }
 
-                Spacer()
-            }
-            .padding(24)
-            .navigationTitle("Entrar com Código")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
+            VStack(spacing: 12) {
+                ShareLink(item: challenge.inviteShareText) {
+                    Text("Compartilhar convite")
                 }
+                .buttonStyle(.bwPrimary)
+
+                Button("Ir para o grupo", action: onDone)
+                    .buttonStyle(.bwSecondary)
             }
+        }
+        .padding(24)
+        .background(.bwBackground)
+        .toolbar(.hidden, for: .navigationBar)
+        .sensoryFeedback(.success, trigger: copied) { _, newValue in newValue }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
         }
     }
 
-    private func join() {
-        isSubmitting = true
-        errorMessage = nil
-        Task {
-            do {
-                try await store.joinChallenge(code: code)
-                dismiss()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-            isSubmitting = false
+    private var challengeCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(challenge.title.uppercased())
+                .font(.bwDisplay(20))
+                .foregroundStyle(.white)
+            Text("\(challenge.daysRemaining()) dias · até \(challenge.endDate.formatted(.dateTime.day().month(.abbreviated).year()))")
+                .font(.bwBold(14))
+                .foregroundStyle(.white.opacity(0.85))
         }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bwPink, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var codeCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("CÓDIGO DE CONVITE")
+                .font(.bwBold(14))
+            Text(challenge.inviteCode)
+                .font(.bwDisplay(32))
+                .tracking(2)
+
+            Button {
+                UIPasteboard.general.string = challenge.inviteCode
+                copied = true
+            } label: {
+                Label(copied ? "Código copiado!" : "Copiar código",
+                      systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .font(.bwBold(15))
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(.black)
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.bwYellow.opacity(0.25), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
+
+#Preview("Convite") {
+    NavigationStack {
+        InviteCreatedSuccessView(challenge: AppStore.preview.activeChallenge!) {}
+    }
+}
+

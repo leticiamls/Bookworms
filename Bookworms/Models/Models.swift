@@ -44,12 +44,23 @@ struct CheckIn: Identifiable, Codable, Hashable, Sendable {
     let challengeID: UUID
     let userID: UUID
     var bookTitle: String
+    var bookAuthor: String? = nil
+    var bookTotalPages: Int? = nil
+    var postTitle: String? = nil
     var pagesRead: Int
     var quote: String?
     var photoData: Data?
     let createdAt: Date
 
     var dayBucket: Date { Calendar.current.startOfDay(for: createdAt) }
+}
+
+struct Comment: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    let checkInID: UUID
+    let userID: UUID
+    var text: String
+    let createdAt: Date
 }
 
 struct ParticipantStats: Identifiable, Hashable, Sendable {
@@ -116,5 +127,25 @@ extension Challenge {
         Código: \(inviteCode)
         Link: \(inviteURL.absoluteString)
         """
+    }
+}
+
+struct Book: Hashable, Codable, Sendable {
+    var title: String
+    var author: String?
+    var totalPages: Int? = nil
+}
+
+extension CheckIn {
+    var book: Book { Book(title: bookTitle, author: bookAuthor, totalPages: bookTotalPages) }
+}
+
+extension Challenge {
+    var daysRemainingText: String {
+        switch daysRemaining() {
+        case 0: "Último dia!"
+        case 1: "Falta 1 dia"
+        case let days: "Faltam \(days) dias"
+        }
     }
 }
