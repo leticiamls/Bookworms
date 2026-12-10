@@ -6,47 +6,48 @@
 //
 import SwiftUI
 
+enum SetupRoute: Hashable {
+    case create
+    case join
+    case invite(Challenge)
+}
+
 struct EmptyChallengeView: View {
     @Environment(AppStore.self) private var store
-    @State private var showCreateSheet = false
-    @State private var showJoinSheet = false
-
+    @State private var path: [SetupRoute] = []
+    
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 24) {
-                ContentUnavailableView(
-                    "Nenhum desafio ativo",
-                    systemImage: "books.vertical.fill",
-                    description: Text("Crie um desafio de leitura com amigos ou entre usando um código de 6 dígitos.")
-                )
-
-                VStack(spacing: 12) {
-                    Button {
-                        showCreateSheet = true
-                    } label: {
-                        Text("Criar Desafio")
-                            .frame(maxWidth: .infinity)
+        NavigationStack(path: $path) {
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 32) {
+                        Text("BOOKWORMS")
+                            .font(.bwDisplay(20))
+                            .foregroundStyle(.bwText)
+                        
+                        heroCard
+                        
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("BORA LER\nEM GRUPO?")
+                                .font(.bwDisplay(28))
+                                .foregroundStyle(.bwText)
+                            Text("Você ainda não participa de um desafio. Crie o seu ou entre com o código da sua turma.")
+                                .font(.bwBody())
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    Button {
-                        showJoinSheet = true
-                    } label: {
-                        Text("Entrar com Código")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .padding(.top, 16)
                 }
-                .padding(.horizontal, 24)
+                
+                VStack(spacing: 12) {
+                    Button("Criar grupo") { path.append(.create) }
+                        .buttonStyle(.bwPrimary)
+                    Button("Entrar com código") { path.append(.join) }
+                        .buttonStyle(.bwSecondary)
+                }
             }
-            .sheet(isPresented: $showCreateSheet) {
-                CreateChallengeSheet()
-            }
-            .sheet(isPresented: $showJoinSheet) {
-                JoinChallengeSheet()
-            }
+            .padding(24)
+            .background(.bwBackground)
             .alert(
                 "Convite inválido",
                 isPresented: Binding(
@@ -58,6 +59,50 @@ struct EmptyChallengeView: View {
             } message: {
                 Text(store.inviteErrorMessage ?? "")
             }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: SetupRoute.self) { route in
+                switch route {
+                case .create:
+                    CreateChallengeView { challenge in
+                        path.append(.invite(challenge))
+                    }
+                case .invite(let challenge):
+                    InviteCreatedSuccessView(challenge: challenge) {
+                        Task { await store.enterChallenge(challenge) }
+                    }
+                    .navigationBarBackButtonHidden()
+                case .join:
+                    JoinChallengeView {
+                        path = [.create]
+                    }
+                }
+            }
         }
     }
+    
+    private var heroCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "trophy.fill")
+                .font(.system(size: 40))
+                .foregroundStyle(.bwYellow)
+            
+            Spacer(minLength: 24)
+            
+            Text("MAIS PÁGINAS.\nMAIS JUNTOS.")
+                .font(.bwDisplay(26))
+                .foregroundStyle(.white)
+            
+            Text("Toda boa história merece companhia.")
+                .font(.bwBody(16))
+                .foregroundStyle(.white.opacity(0.9))
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
+        .background(.bwBlue, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+#Preview {
+    EmptyChallengeView()
+        .environment(AppStore.preview)
 }

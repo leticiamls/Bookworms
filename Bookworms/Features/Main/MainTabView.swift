@@ -11,35 +11,103 @@ enum MainTab: Hashable {
 }
 
 struct MainTabView: View {
+    @Environment(AppStore.self) private var store
     @State private var selectedTab: MainTab = .home
-    @State private var isShowingNewCheckIn = false
+    @State private var isShowingCamera = false
+    @State private var capturedPhoto: CapturedPhoto?
+    @State private var newCheckInPhoto: CapturedPhoto?
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            HomeView()
-                .tabItem { Label("Início", systemImage: "house.fill") }
-                .tag(MainTab.home)
+        VStack(spacing: 0) {
+            TabView(selection: $selectedTab) {
+                HomeView()
+                    .tag(MainTab.home)
+                    .toolbar(.hidden, for: .tabBar)
 
-            LeaderboardView()
-                .tabItem { Label("Ranking", systemImage: "trophy.fill") }
-                .tag(MainTab.leaderboard)
+                LeaderboardView()
+                    .tag(MainTab.leaderboard)
+                    .toolbar(.hidden, for: .tabBar)
 
-            ProfileView()
-                .tabItem { Label("Perfil", systemImage: "person.crop.circle.fill") }
-                .tag(MainTab.profile)
+                ProfileView()
+                    .tag(MainTab.profile)
+                    .toolbar(.hidden, for: .tabBar)
+            }
+
+            if !store.isViewingPost {
+                BWTabBar(selection: $selectedTab)
+            }
         }
-        .tint(.green)
         .overlay(alignment: .bottomTrailing) {
-            NewCheckInButton { isShowingNewCheckIn = true }
-                .padding(.trailing, 20)
-                .padding(.bottom, 64) // fica acima da tab bar
+            if !store.isViewingPost {
+                NewCheckInButton { isShowingCamera = true }
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 84)
+            }
         }
-        .sheet(isPresented: $isShowingNewCheckIn) {
-            Text("Novo check-in (Etapa 2)")
-                .presentationDetents([.medium])
+        .fullScreenCover(isPresented: $isShowingCamera, onDismiss: {
+            newCheckInPhoto = capturedPhoto
+            capturedPhoto = nil
+        }) {
+            CameraView { data in
+                capturedPhoto = CapturedPhoto(data: data)
+                isShowingCamera = false
+            } onCancel: {
+                isShowingCamera = false
+            }
         }
+        .sheet(item: $newCheckInPhoto) { photo in
+            AddCheckInSheet(initialPhoto: photo.data) { selectedTab = .home }
+        }
+        .task { await ReminderService.scheduleDailyReminder() }
     }
 }
+
+// MARK: - Tab bar
+
+private struct BWTabBar: View {
+    @Binding var selection: MainTab
+
+    var body: some View {
+        HStack {
+            item(.home, icon: "book.fill", color: .bwPink, label: "Check-ins")
+            item(.leaderboard, icon: "trophy.fill", color: .bwYellow, label: "Ranking")
+            item(.profile, icon: "person.fill", color: .bwBlue, label: "Perfil")
+        }
+        .padding(.horizontal, 32)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        .background(Color(.bwBackground).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider() }
+        .animation(.snappy, value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func item(_ tab: MainTab, icon: String, color: Color, label: String) -> some View {
+        let isSelected = selection == tab
+
+        return Button {
+            selection = tab
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 26))
+                .foregroundStyle(color)
+                .frame(width: 54, height: 54)
+                .overlay {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(color, lineWidth: 2.5)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: - Botão +
 
 private struct NewCheckInButton: View {
     let action: () -> Void
@@ -50,11 +118,16 @@ private struct NewCheckInButton: View {
                 .font(.title2.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
-                .background(.green, in: Circle())
+                .background(.bwGreen, in: Circle())
                 .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
         }
         .accessibilityLabel("Novo check-in")
     }
+}
+
+struct CapturedPhoto: Identifiable {
+    let id = UUID()
+    let data: Data
 }
 
 #Preview {

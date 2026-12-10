@@ -11,49 +11,32 @@ import UIKit
 struct ChallengeCardView: View {
     let challenge: Challenge
     let totalPages: Int
+    let streak: Int
 
     @State private var didCopy = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("DESAFIO ATIVO")
-                        .font(.caption.weight(.semibold))
-                        .opacity(0.8)
-                    Text(challenge.title)
-                        .font(.title2.bold())
-                        .lineLimit(2)
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(challenge.title.uppercased())
+                .font(.system(size: 26, weight: .black).width(.expanded))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+            copyCodeButton
+
+            Spacer(minLength: 20)
+
+            HStack {
+                stat(icon: "trophy.fill", value: totalPages, tint: .white)
                 Spacer()
-                copyCodeButton
-            }
-
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(totalPages)")
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
-                    .contentTransition(.numericText())
-                Text(totalPages == 1 ? "página lida" : "páginas lidas")
-                    .font(.headline)
-                    .opacity(0.9)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                ProgressView(value: challenge.timeProgress())
-                    .tint(.white)
-                Text(daysRemainingText)
-                    .font(.footnote.weight(.medium))
-                    .opacity(0.9)
+                stat(icon: "person.2.fill", value: challenge.members.count)
+                Spacer()
+                stat(icon: "flame.fill", value: streak)
             }
         }
         .foregroundStyle(.white)
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [.green, .green.opacity(0.75)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-        )
+        .background(Color(.bwGreen), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .sensoryFeedback(.success, trigger: didCopy) { _, newValue in newValue }
         .task(id: didCopy) {
             guard didCopy else { return }
@@ -62,32 +45,35 @@ struct ChallengeCardView: View {
         }
     }
 
+    private func stat(icon: String, value: Int, tint: Color = .white) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .foregroundStyle(tint)
+            Text("\(value)")
+                .contentTransition(.numericText())
+        }
+        .font(.headline.weight(.heavy))
+    }
+
     private var copyCodeButton: some View {
         Button {
             UIPasteboard.general.string = challenge.inviteCode
             didCopy = true
         } label: {
-            Label(didCopy ? "Copiado" : challenge.inviteCode,
+            Label(didCopy ? "COPIADO" : challenge.inviteCode,
                   systemImage: didCopy ? "checkmark" : "doc.on.doc")
-                .font(.footnote.weight(.semibold).monospaced())
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.white.opacity(0.2), in: Capsule())
+                .font(.caption.weight(.heavy).width(.expanded))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Copiar código de convite \(challenge.inviteCode)")
     }
-
-    private var daysRemainingText: String {
-        switch challenge.daysRemaining() {
-        case 0: "Último dia!"
-        case 1: "Falta 1 dia"
-        case let days: "Faltam \(days) dias"
-        }
-    }
 }
 
 #Preview {
-    ChallengeCardView(challenge: AppStore.preview.activeChallenge!, totalPages: 128)
+    ChallengeCardView(challenge: AppStore.preview.activeChallenge!, totalPages: 14, streak: 14)
         .padding()
 }
