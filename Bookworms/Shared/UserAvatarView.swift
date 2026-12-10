@@ -21,9 +21,9 @@ struct UserAvatarView: View {
             } else {
                 Text(user?.initials ?? "BW")
                     .font(.system(size: size * 0.4, weight: .semibold))
-                    .foregroundStyle(.bwGreen)
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.bwGreen.opacity(0.15))
+                    .background(.bwPink)
             }
         }
         .frame(width: size, height: size)

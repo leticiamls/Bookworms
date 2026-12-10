@@ -36,12 +36,14 @@ actor MockBookwormsService: BookWormsServiceProtocol {
     private var currentUser: User?
     private var challenges: [Challenge] = []
     private var checkIns: [CheckIn] = []
+    private var comments: [Comment] = []
     private let isPersistent: Bool
 
     private nonisolated struct Snapshot: Codable {
         var currentUser: User?
         var challenges: [Challenge]
         var checkIns: [CheckIn]
+        var comments: [Comment]?
     }
 
     private static var fileURL: URL {
@@ -50,7 +52,7 @@ actor MockBookwormsService: BookWormsServiceProtocol {
 
     private func persist() {
         guard isPersistent else { return }
-        let snapshot = Snapshot(currentUser: currentUser, challenges: challenges, checkIns: checkIns)
+        let snapshot = Snapshot(currentUser: currentUser, challenges: challenges, checkIns: checkIns, comments: comments)
         try? JSONEncoder().encode(snapshot).write(to: Self.fileURL, options: .atomic)
     }
     
@@ -63,6 +65,7 @@ actor MockBookwormsService: BookWormsServiceProtocol {
             currentUser = snapshot.currentUser
             challenges = snapshot.challenges
             checkIns = snapshot.checkIns
+            comments = snapshot.comments ?? []
             return
         }
 
@@ -160,5 +163,17 @@ actor MockBookwormsService: BookWormsServiceProtocol {
         checkIns.insert(checkIn, at: 0)
         persist()
         return checkIn
+    }
+    
+    func fetchComments(checkInID: UUID) async throws -> [Comment] {
+        comments
+            .filter { $0.checkInID == checkInID }
+            .sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func createComment(_ comment: Comment) async throws -> Comment {
+        comments.append(comment)
+        persist()
+        return comment
     }
 }

@@ -19,19 +19,18 @@ struct BookCardView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(book.title)
-                    .font(.headline)
+                    .font(.custom("DelaGothicOne-Regular", size: 16, relativeTo: .headline))
                 if let author = book.author {
                     Text(author)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.custom("Nunito-Regular", size: 16, relativeTo: .subheadline))
                 }
             }
 
             Spacer()
         }
-        .padding(12)
-        .background(Color.bwYellow.opacity(0.2),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(16)
+        .background(Color(.systemGray6),
+                    in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 }
 

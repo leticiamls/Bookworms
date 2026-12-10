@@ -15,9 +15,10 @@ struct BookPickerSheet: View {
 
     @State private var newTitle = ""
     @State private var newAuthor = ""
+    @State private var newTotalPages = ""
     @FocusState private var focusedField: Field?
 
-    private enum Field { case title, author }
+    private enum Field { case title, author, pages }
 
     private var canAdd: Bool {
         !newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -46,8 +47,12 @@ struct BookPickerSheet: View {
 
                     TextField("Autor · opcional", text: $newAuthor)
                         .focused($focusedField, equals: .author)
-                        .submitLabel(.done)
-                        .onSubmit(addNewBook)
+                        .submitLabel(.next)
+                        .onSubmit { focusedField = .pages }
+                    
+                    TextField("Total de páginas · opcional", text: $newTotalPages)
+                        .keyboardType(.numberPad)
+                        .focused($focusedField, equals: .pages)
 
                     Button("Adicionar e usar", action: addNewBook)
                         .disabled(!canAdd)
@@ -102,7 +107,8 @@ struct BookPickerSheet: View {
             return
         }
 
-        choose(Book(title: title, author: Optional(newAuthor).nilIfBlank))
+        let total = Int(newTotalPages).flatMap { (1...5000).contains($0) ? $0 : nil }
+        choose(Book(title: title, author: Optional(newAuthor).nilIfBlank, totalPages: total))
     }
 
     private func choose(_ book: Book) {

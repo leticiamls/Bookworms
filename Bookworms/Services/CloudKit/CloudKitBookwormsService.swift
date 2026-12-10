@@ -97,6 +97,20 @@ actor CloudKitBookwormsService: BookWormsServiceProtocol {
         return checkIn
     }
 
+    // MARK: - Comentários
+
+    func fetchComments(checkInID: UUID) async throws -> [Comment] {
+        try await query(RecordType.comment,
+                        NSPredicate(format: "checkInID == %@", checkInID.uuidString))
+            .compactMap(Comment.init(record:))
+            .sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func createComment(_ comment: Comment) async throws -> Comment {
+        try await save([comment.makeRecord()])
+        return comment
+    }
+    
     // MARK: - Helpers
 
     private func loadChallenge(_ record: CKRecord) async throws -> Challenge? {

@@ -17,7 +17,8 @@ struct HomeView: View {
                         VStack(spacing: 12) {
                             ChallengeCardView(
                                 challenge: challenge,
-                                totalPages: store.currentUserStats?.totalPages ?? 0
+                                totalPages: store.currentUserStats?.totalPages ?? 0,
+                                streak: store.currentUserStats?.currentStreak ?? 0
                             )
 
                             VStack(alignment: .trailing, spacing: 6) {
@@ -32,6 +33,9 @@ struct HomeView: View {
                     feed
                 }
                 .padding()
+            }
+            .refreshable {
+                await store.refresh()
             }
             .contentMargins(.bottom, 80, for: .scrollContent) // espaço para o botão +
             .background(.bwBackground)

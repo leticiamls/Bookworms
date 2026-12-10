@@ -35,8 +35,16 @@ final class AddCheckInViewModel {
         !pagesText.isEmpty && pagesRead == nil
     }
 
+    var hasTitle: Bool {
+        !postTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var canPublish: Bool {
-        selectedBook != nil && pagesRead != nil && !isPublishing
+        selectedBook != nil
+            && pagesRead != nil
+            && hasTitle
+            && photoData != nil
+            && !isPublishing
     }
 
     func loadPhoto() async {
@@ -55,9 +63,13 @@ final class AddCheckInViewModel {
         photoData = nil
     }
     
+    func setPhoto(_ data: Data) {
+        photoData = data
+    }
+    
     func publish(using store: AppStore) async -> Bool {
-        guard let book = selectedBook, let pages = pagesRead else { return false }
-
+        guard let book = selectedBook, let pages = pagesRead,
+              hasTitle, photoData != nil else { return false }
         isPublishing = true
         errorMessage = nil
         defer { isPublishing = false }

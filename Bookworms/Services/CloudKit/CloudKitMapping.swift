@@ -11,6 +11,7 @@ nonisolated enum RecordType {
     static let challenge = "Challenge"
     static let membership = "Membership"
     static let checkIn = "CheckIn"
+    static let comment = "Comment"
 }
 
 // MARK: - Fotos (CKAsset)
@@ -106,6 +107,7 @@ nonisolated extension CheckIn {
         self.init(id: id, challengeID: challengeID, userID: userID,
                   bookTitle: bookTitle,
                   bookAuthor: record["bookAuthor"] as? String,
+                  bookTotalPages: record["bookTotalPages"] as? Int,
                   postTitle: record["postTitle"] as? String,
                   pagesRead: pagesRead,
                   quote: record["quote"] as? String,
@@ -120,10 +122,34 @@ nonisolated extension CheckIn {
         record["userID"] = userID.uuidString
         record["bookTitle"] = bookTitle
         record["bookAuthor"] = bookAuthor
+        record["bookTotalPages"] = bookTotalPages
         record["postTitle"] = postTitle
         record["pagesRead"] = pagesRead
         record["quote"] = quote
         record["photo"] = CKAsset.make(from: photoData)
+        record["createdAt"] = createdAt
+        return record
+    }
+}
+
+// MARK: - Comment
+
+nonisolated extension Comment {
+    init?(record: CKRecord) {
+        guard let id = UUID(uuidString: record.recordID.recordName),
+              let checkInID = (record["checkInID"] as? String).flatMap(UUID.init),
+              let userID = (record["userID"] as? String).flatMap(UUID.init),
+              let text = record["text"] as? String,
+              let createdAt = record["createdAt"] as? Date else { return nil }
+        self.init(id: id, checkInID: checkInID, userID: userID, text: text, createdAt: createdAt)
+    }
+
+    func makeRecord() -> CKRecord {
+        let record = CKRecord(recordType: RecordType.comment,
+                              recordID: CKRecord.ID(recordName: id.uuidString))
+        record["checkInID"] = checkInID.uuidString
+        record["userID"] = userID.uuidString
+        record["text"] = text
         record["createdAt"] = createdAt
         return record
     }

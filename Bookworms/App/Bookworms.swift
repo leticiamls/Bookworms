@@ -16,6 +16,18 @@ struct BookWormsApp: App {
                     EmptyChallengeView()
                 case .main:
                     MainTabView()
+                case .offline:
+                    ContentUnavailableView {
+                        Label("Sem conexão", systemImage: "wifi.slash")
+                    } description: {
+                        Text("Não conseguimos carregar seu desafio. Confira a internet e tente de novo.")
+                    } actions: {
+                        Button("Tentar de novo") {
+                            Task { await store.bootstrap() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.bwGreen)
+                    }
                 }
             }
             .environment(store)

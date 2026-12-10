@@ -45,6 +45,7 @@ struct CheckIn: Identifiable, Codable, Hashable, Sendable {
     let userID: UUID
     var bookTitle: String
     var bookAuthor: String? = nil
+    var bookTotalPages: Int? = nil
     var postTitle: String? = nil
     var pagesRead: Int
     var quote: String?
@@ -52,6 +53,14 @@ struct CheckIn: Identifiable, Codable, Hashable, Sendable {
     let createdAt: Date
 
     var dayBucket: Date { Calendar.current.startOfDay(for: createdAt) }
+}
+
+struct Comment: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    let checkInID: UUID
+    let userID: UUID
+    var text: String
+    let createdAt: Date
 }
 
 struct ParticipantStats: Identifiable, Hashable, Sendable {
@@ -124,10 +133,11 @@ extension Challenge {
 struct Book: Hashable, Codable, Sendable {
     var title: String
     var author: String?
+    var totalPages: Int? = nil
 }
 
 extension CheckIn {
-    var book: Book { Book(title: bookTitle, author: bookAuthor) }
+    var book: Book { Book(title: bookTitle, author: bookAuthor, totalPages: bookTotalPages) }
 }
 
 extension Challenge {

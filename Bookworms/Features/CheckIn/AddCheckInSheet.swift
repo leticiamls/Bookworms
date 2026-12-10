@@ -1,67 +1,87 @@
-//
-//  AddCheckInSheet.swift
-//  Bookworms
-//
-//  Created by Letícia Marreiro Lopes Silva on 03/12/26.
-//
 import SwiftUI
-import PhotosUI
 
 struct AddCheckInSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
-    
+
     @State private var stickerImage: Image?
     @State private var viewModel = AddCheckInViewModel()
     @State private var isShowingBookPicker = false
+    @State private var isShowingCamera = false
+    var initialPhoto: Data? = nil
     var onPublished: () -> Void = {}
+
+    private let labelFont = Font.custom("Nunito-Bold", size: 15, relativeTo: .subheadline)
 
     var body: some View {
         NavigationStack {
-            Form {
-                bookSection
-                pagesSection
-                photoSection
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    if let title = store.activeChallenge?.title {
+                        Text(title.uppercased())
+                            .font(.custom("DelaGothicOne-Regular", size: 22, relativeTo: .title2))
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
 
-                Section("Título · opcional") {
-                    TextField("Mais um capítulo pra conta", text: $viewModel.postTitle)
-                }
+                    photoHeader
 
-                Section("Citação · opcional") {
-                    TextField("Um trecho que ficou com você…",
-                              text: $viewModel.quote, axis: .vertical)
-                        .lineLimit(2...5)
-                }
-                
-                stickerSection
+                    field("Título") {
+                        TextField("Mais um capítulo pra conta", text: $viewModel.postTitle)
+                            .bwInput()
+                    }
 
-                if let error = viewModel.errorMessage {
-                    Section {
+                    field("Descrição (opcional)") {
+                        TextField("Um trecho que ficou com você…", text: $viewModel.quote, axis: .vertical)
+                            .lineLimit(1...4)
+                            .bwInput()
+                    }
+
+                    bookField
+
+                    field("Progresso") {
+                        TextField("Quantas páginas você leu?", text: $viewModel.pagesText)
+                            .keyboardType(.numberPad)
+                            .bwInput()
+                        if viewModel.showsPagesError {
+                            Text("Digite um número entre 1 e 2000.")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
+
+                    stickerSection
+
+                    if let error = viewModel.errorMessage {
                         Text(error).foregroundStyle(.red)
                     }
                 }
+                .padding(20)
             }
-            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(.bwBackground)
-            .navigationTitle("Novo check-in")
+            .navigationTitle("Novo Check-In")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(viewModel.isPublishing)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("Cancelar")
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                publishButton
-            }
-            .task(id: viewModel.photoItem) {
-                await viewModel.loadPhoto()
+                ToolbarItem(placement: .confirmationAction) {
+                    publishButton
+                }
             }
             .task(id: stickerContent) {
                 renderSticker(stickerContent)
             }
             .onAppear {
+                if let initialPhoto, viewModel.photoData == nil {
+                    viewModel.setPhoto(initialPhoto)
+                }
                 if viewModel.selectedBook == nil {
                     viewModel.selectedBook = store.currentUserBooks.first
                 }
@@ -71,73 +91,95 @@ struct AddCheckInSheet: View {
                     viewModel.selectedBook = book
                 }
             }
+            .fullScreenCover(isPresented: $isShowingCamera) {
+                CameraView { data in
+                    viewModel.setPhoto(data)
+                    isShowingCamera = false
+                } onCancel: {
+                    isShowingCamera = false
+                }
+            }
         }
     }
 
-    // MARK: - Seções
-    
-    private var bookSection: some View {
-        Section {
-            if let book = viewModel.selectedBook {
+    // MARK: - Partes
+
+    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(labelFont)
+            content()
+        }
+    }
+
+    private var photoHeader: some View {
+        Button {
+            isShowingCamera = true
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(.bwBlue)
+                if let data = viewModel.photoData, let image = UIImage(data: data) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Image(systemName: "camera.fill")
+                        .font(.largeTitle)
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 180, height: 180)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(alignment: .bottom) {
+                Image(systemName: "pencil")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(.bwGreen, in: Circle())
+                    .offset(y: 14)
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 14)
+        .accessibilityLabel("Trocar foto")
+    }
+
+    private var bookField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Livro").font(labelFont)
+                Spacer()
+                if viewModel.selectedBook != nil {
+                    Button("Trocar") { isShowingBookPicker = true }
+                        .font(labelFont)
+                        .tint(.bwGreen)
+                }
+            }
+
+            Button {
+                isShowingBookPicker = true
+            } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "book.closed.fill")
                         .foregroundStyle(.white)
-                        .frame(width: 36, height: 48)
+                        .frame(width: 44, height: 60)
                         .background(.bwGreen, in: RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(book.title).font(.headline)
-                        if let author = book.author {
-                            Text(author).font(.subheadline).foregroundStyle(.secondary)
+                        Text(viewModel.selectedBook?.title ?? "Escolher livro")
+                            .font(.custom("Nunito-Bold", size: 17, relativeTo: .headline))
+                        if let author = viewModel.selectedBook?.author {
+                            Text(author)
+                                .font(labelFont)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
-                    Button("Trocar") { isShowingBookPicker = true }
                 }
-            } else {
-                Button {
-                    isShowingBookPicker = true
-                } label: {
-                    Label("Escolher livro", systemImage: "plus.circle.fill")
-                }
+                .padding(12)
+                .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
-        } header: {
-            Text("Livro")
-        }
-    }
-
-    private var pagesSection: some View {
-        Section {
-            TextField("Ex.: 24", text: $viewModel.pagesText)
-                .keyboardType(.numberPad)
-        } header: {
-            Text("Páginas lidas hoje")
-        } footer: {
-            if viewModel.showsPagesError {
-                Text("Digite um número entre 1 e 2000.")
-                    .foregroundStyle(.red)
-            }
-        }
-    }
-
-    private var photoSection: some View {
-        Section("Foto") {
-            if let data = viewModel.photoData, let image = UIImage(data: data) {
-                Color.clear
-                    .frame(height: 180)
-                    .overlay {
-                        Image(uiImage: image).resizable().scaledToFill()
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .listRowInsets(EdgeInsets())
-
-                Button("Remover foto", role: .destructive) {
-                    viewModel.removePhoto()
-                }
-            } else {
-                PhotosPicker(selection: $viewModel.photoItem, matching: .images) {
-                    Label("Adicionar foto", systemImage: "photo")
-                }
-            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -150,22 +192,18 @@ struct AddCheckInSheet: View {
                 }
             }
         } label: {
-            Group {
-                if viewModel.isPublishing {
-                    ProgressView()
-                } else {
-                    Text("Publicar check-in")
-                }
+            if viewModel.isPublishing {
+                ProgressView()
+            } else {
+                Image(systemName: "arrow.up")
             }
-            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .tint(.bwGreen)
         .disabled(!viewModel.canPublish)
-        .padding()
-        .background(.bwBackground)
+        .accessibilityLabel("Publicar check-in")
     }
-    
+
     // MARK: - Sticker
 
     private var stickerContent: StickerContent? {
@@ -181,11 +219,9 @@ struct AddCheckInSheet: View {
     @ViewBuilder
     private var stickerSection: some View {
         if let content = stickerContent {
-            Section("Seu sticker") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Seu sticker").font(labelFont)
                 StickerView(content: content)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-
                 if let stickerImage {
                     ShareLink(
                         item: stickerImage,
@@ -193,6 +229,7 @@ struct AddCheckInSheet: View {
                     ) {
                         Label("Exportar sticker", systemImage: "square.and.arrow.up")
                     }
+                    .tint(.bwGreen)
                 }
             }
         }
@@ -212,6 +249,8 @@ struct AddCheckInSheet: View {
         }
     }
 }
+
+
 
 #Preview {
     AddCheckInSheet()

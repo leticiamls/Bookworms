@@ -1,75 +1,85 @@
-//
-//  ProfileView.swift
-//  Bookworms
-//
-//  Created by Letícia Marreiro Lopes Silva on 03/12/26.
-//
-
-import SwiftUI
-
 import SwiftUI
 
 struct ProfileView: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    header
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Dias de leitura")
-                            .font(.title3.bold())
+        ScrollView {
+            VStack(spacing: 0) {
+                Color.bwPink
+                    .frame(height: 90)
 
-                        ReadingCalendarView(readingDays: store.currentUserReadingDays)
-                            .padding(8)
-                            .background(.bwCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    }
-                    booksSection
+                VStack(spacing: 20) {
+                    UserAvatarView(user: store.currentUser, size: 140)
+                        .padding(.top, -70)
+
+                    Text((store.currentUser?.name ?? "Leitor").uppercased())
+                        .font(.custom("DelaGothicOne-Regular", size: 28, relativeTo: .title))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 20)
+
+                    statsRow
+
+                    Text("SEUS STREAKS")
+                        .font(.custom("DelaGothicOne-Regular", size: 18, relativeTo: .headline))
+                        .padding(.top, 8)
+
+                    ReadingCalendarView(readingDays: store.currentUserReadingDays)
                 }
-                .padding()
+                .padding(.horizontal, 14)
+                .padding(.bottom, 20)
+                .frame(maxWidth: .infinity)
+                .background(
+                    Color(.bwBackground),
+                    in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+                )
             }
-            .contentMargins(.bottom, 80, for: .scrollContent)
-            .background(.bwBackground)
-            .navigationTitle("Perfil")
-            .navigationBarTitleDisplayMode(.inline)
+        }
+        .contentMargins(.bottom, 80, for: .scrollContent)
+        .background {
+            VStack(spacing: 0) {
+                Color.bwPink
+                Color(.bwBackground)
+            }
+            .ignoresSafeArea()
         }
     }
 
-    private var header: some View {
-        VStack(spacing: 12) {
-            UserAvatarView(user: store.currentUser, size: 120)
-                .overlay(Circle().stroke(.bwPink, lineWidth: 4))
+    // MARK: - Números
 
-            Text(store.currentUser?.name ?? "Leitor")
-                .font(.title.bold())
+    private var statsRow: some View {
+        let stats = store.currentUserStats
+
+        return HStack(alignment: .top) {
+            statItem(icon: "flame.fill",
+                     value: "\(stats?.totalCheckIns ?? 0)",
+                     label: "Check-Ins")
+            statItem(icon: "trophy.fill",
+                     value: stats.map { "\($0.rank)º" } ?? "—",
+                     label: "Ranking")
+            statItem(icon: "book.fill",
+                     value: "\(stats?.totalPages ?? 0)",
+                     label: "Páginas\nLidas")
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func statItem(icon: String, value: String, label: String) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 2) {
+                Image(systemName: icon)
+                Text(value)
+            }
+            .font(.custom("Nunito-Black", size: 20, relativeTo: .title3))
+
+            Text(label)
+                .font(.custom("Nunito-Bold", size: 14, relativeTo: .subheadline))
                 .multilineTextAlignment(.center)
         }
+        .foregroundStyle(.bwYellow)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
-        .background(Color.bwPink.opacity(0.15),
-                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    @ViewBuilder
-    private var booksSection: some View {
-        let books = store.currentUserBooks
-
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Meus livros")
-                .font(.title3.bold())
-
-            if books.isEmpty {
-                Text("Os livros dos seus check-ins aparecem aqui.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(books, id: \.self) { book in
-                    BookCardView(book: book)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

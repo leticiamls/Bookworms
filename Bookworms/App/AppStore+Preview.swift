@@ -7,7 +7,6 @@
 import Foundation
 import SwiftUI
 
-#if DEBUG
 extension AppStore {
     /// Store pronto para Previews: usuário, desafio ativo e feed com dados.
     static var preview: AppStore {
@@ -44,5 +43,3 @@ extension AppStore {
         return store
     }
 }
-#endif
-

@@ -26,61 +26,47 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-        VStack(spacing: 32) {
-            Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("SUA PRÓXIMA\nHISTÓRIA\nCOMEÇA AQUI.")
+                            .font(.bwDisplay(30))
+                        Text("Antes de abrir o livro, como podemos chamar você?")
+                            .font(.bwBody())
+                            .foregroundStyle(.secondary)
+                    }
 
-            VStack(spacing: 8) {
-                Text("Boas-vindas ao BookWorms")
-                    .font(.largeTitle.bold())
-                    .multilineTextAlignment(.center)
-                Text("Como seus amigos vão te ver no desafio?")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
+                    avatarPicker
+                        .frame(maxWidth: .infinity)
 
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                UserAvatarView(
-                    user: User(id: UUID(), name: trimmedName, avatarData: avatarData),
-                    size: 120
-                )
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "camera.fill")
-                        .font(.callout)
-                        .foregroundStyle(.white)
-                        .padding(10)
-                        .background(.bwGreen, in: Circle())
-                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 3))
-                }
-            }
-            .accessibilityLabel("Escolher foto de perfil")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Seu nome").font(.bwBold(15))
+                        TextField("Como você quer aparecer?", text: $name)
+                            .textContentType(.name)
+                            .submitLabel(.done)
+                            .onSubmit { if canContinue { submit() } }
+                            .bwInput()
+                    }
 
-            TextField("Seu nome", text: $name)
-                .textContentType(.name)
-                .submitLabel(.done)
-                .onSubmit { if canContinue { submit() } }
-                .padding()
-                .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-            }
-
-            Spacer()
-
-            Button(action: submit) {
-                Group {
-                    if isSubmitting {
-                        ProgressView()
-                    } else {
-                        Text("Começar")
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.bwBody(14))
+                            .foregroundStyle(.red)
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .padding(.top, 32)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .scrollDismissesKeyboard(.interactively)
+
+            Button(action: submit) {
+                if isSubmitting {
+                    ProgressView().tint(.white)
+                } else {
+                    Text("Começar")
+                }
+            }
+            .buttonStyle(.bwPrimary)
             .disabled(!canContinue)
         }
         .padding(24)
@@ -88,6 +74,34 @@ struct OnboardingView: View {
         .task(id: photoItem) {
             await loadPhoto(from: photoItem)
         }
+    }
+
+    private var avatarPicker: some View {
+        PhotosPicker(selection: $photoItem, matching: .images) {
+            VStack(spacing: 12) {
+                Group {
+                    if let avatarData, let image = UIImage(data: avatarData) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 28))
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(.bwPink)
+                    }
+                }
+                .frame(width: 96, height: 96)
+                .clipShape(Circle())
+
+                Text(avatarData == nil ? "Adicionar foto" : "Trocar foto")
+                    .font(.bwBold(15))
+                    .foregroundStyle(.bwGreen)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Escolher foto de perfil")
     }
 
     private func loadPhoto(from item: PhotosPickerItem?) async {
@@ -107,7 +121,6 @@ struct OnboardingView: View {
         Task {
             do {
                 try await store.completeOnboarding(name: trimmedName, avatarData: avatarData)
-                // Sucesso: o store muda a rota e esta tela some sozinha.
             } catch {
                 errorMessage = error.localizedDescription
                 isSubmitting = false

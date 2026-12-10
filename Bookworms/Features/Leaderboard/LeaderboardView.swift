@@ -4,7 +4,6 @@
 //
 //  Created by Letícia Marreiro Lopes Silva on 03/12/26.
 //
-
 import SwiftUI
 
 struct LeaderboardView: View {
@@ -13,22 +12,43 @@ struct LeaderboardView: View {
     var body: some View {
         let ranking = store.leaderboard
 
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    PodiumView(top3: Array(ranking.prefix(3)))
+        ScrollView {
+            VStack(spacing: -28) {
+                VStack(spacing: 24) {
+                    Text("LEADERBOARD")
+                        .font(.custom("DelaGothicOne-Regular", size: 40, relativeTo: .largeTitle))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 20)
 
-                    LazyVStack(spacing: 10) {
-                        ForEach(ranking.dropFirst(3)) { stats in
-                            LeaderboardRow(stats: stats)
-                        }
+                    PodiumView(top3: Array(ranking.prefix(3)))
+                }
+                .padding(.top, 16)
+                .frame(maxWidth: .infinity)
+                .background(.bwBlue)
+
+                LazyVStack(spacing: 12) {
+                    ForEach(ranking.dropFirst(3)) { stats in
+                        LeaderboardRow(stats: stats)
                     }
                 }
-                .padding()
+                .padding(.horizontal, 30)
+                .padding(.top, 24)
+                .frame(maxWidth: .infinity, minHeight: 400, alignment: .top)
+                .background(
+                    Color(.bwBackground),
+                    in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+                )
             }
-            .contentMargins(.bottom, 80, for: .scrollContent)
-            .background(.bwBackground)
-            .navigationTitle("Ranking")
+        }
+        .contentMargins(.bottom, 80, for: .scrollContent)
+        .background {
+            VStack(spacing: 0) {
+                Color.bwBlue
+                Color(.bwBackground)
+            }
+            .ignoresSafeArea()
         }
     }
 }
@@ -39,44 +59,41 @@ private struct PodiumView: View {
     let top3: [ParticipantStats]
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            slot(rank: 2, height: 110)
-            slot(rank: 1, height: 150)
-            slot(rank: 3, height: 85)
+        HStack(alignment: .bottom, spacing: 14) {
+            slot(rank: 2, height: 163)
+            slot(rank: 1, height: 208)
+            slot(rank: 3, height: 118)
         }
-        .padding(16)
-        .background(.bwBlue, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 20)
     }
 
     @ViewBuilder
     private func slot(rank: Int, height: CGFloat) -> some View {
         let stats = top3.first { $0.rank == rank }
 
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             if let stats {
-                UserAvatarView(user: stats.user, size: rank == 1 ? 64 : 52)
+                UserAvatarView(user: stats.user, size: 46)
 
                 Text(firstName(of: stats.user))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.custom("Nunito-Bold", size: 20, relativeTo: .title3))
                     .foregroundStyle(.white)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
-                Text("\(stats.totalPages) pág.")
-                    .font(.caption2.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.bwBlue)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.white, in: Capsule())
+                PagesChip(pages: stats.totalPages)
+                    .padding(.bottom, 10)
             }
 
             Text("\(rank)")
-                .font(.system(size: 40, weight: .black, design: .rounded))
+                .font(.custom("Nunito-Bold", size: 44, relativeTo: .largeTitle))
                 .foregroundStyle(.white)
+                .padding(.bottom, 28)
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
                 .background(
                     Color.bwYellow.opacity(stats == nil ? 0.35 : 1),
-                    in: UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12)
+                    in: UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous)
                 )
         }
         .frame(maxWidth: .infinity)
@@ -84,6 +101,19 @@ private struct PodiumView: View {
 
     private func firstName(of user: User) -> String {
         user.name.split(separator: " ").first.map(String.init) ?? user.name
+    }
+}
+
+private struct PagesChip: View {
+    let pages: Int
+
+    var body: some View {
+        Text("\(pages) \(pages == 1 ? "página" : "páginas")")
+            .font(.custom("Nunito-Regular", size: 11, relativeTo: .caption2))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.white, in: Capsule())
     }
 }
 
@@ -95,26 +125,27 @@ private struct LeaderboardRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text("\(stats.rank)º")
-                .font(.headline.monospacedDigit())
-                .frame(width: 36)
+                .font(.custom("Nunito-Bold", size: 22, relativeTo: .title3))
+                .frame(width: 76)
+                .frame(maxHeight: .infinity)
+                .background(Color(.systemGray3), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
 
-            UserAvatarView(user: stats.user, size: 40)
+            UserAvatarView(user: stats.user, size: 46)
 
-            Text(stats.user.name)
-                .font(.headline)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(stats.user.name)
+                    .font(.custom("Nunito-Bold", size: 20, relativeTo: .title3))
+                    .lineLimit(1)
+                Text("\(stats.totalPages) \(stats.totalPages == 1 ? "página" : "páginas")")
+                    .font(.custom("Nunito-Regular", size: 12, relativeTo: .caption))
+            }
 
             Spacer()
-
-            Text("\(stats.totalPages) pág.")
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.bwGreen)
         }
-        .padding(12)
-        .background(.bwCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(height: 76)
+        .background(Color(.bwCard), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
-
 // MARK: - Previews
 
 #Preview("2 participantes") {
