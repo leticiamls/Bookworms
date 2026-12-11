@@ -15,6 +15,7 @@ final class AddCheckInViewModel {
     // Campos do formulário
     var selectedBook: Book?
     var pagesText = ""
+    var minutesText = ""
     var postTitle = ""
     var quote = ""
     var photoItem: PhotosPickerItem?
@@ -34,7 +35,17 @@ final class AddCheckInViewModel {
     var showsPagesError: Bool {
         !pagesText.isEmpty && pagesRead == nil
     }
+    
+    /// Tempo opcional, de 1 min a 24 h.
+    var readingMinutes: Int? {
+        guard let value = Int(minutesText), (1...1440).contains(value) else { return nil }
+        return value
+    }
 
+    var showsMinutesError: Bool {
+        !minutesText.isEmpty && readingMinutes == nil
+    }
+    
     var hasTitle: Bool {
         !postTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -78,6 +89,7 @@ final class AddCheckInViewModel {
             _ = try await store.addCheckIn(
                 book: book,
                 pagesRead: pages,
+                readingMinutes: readingMinutes,
                 postTitle: postTitle,
                 quote: quote,
                 photoData: photoData

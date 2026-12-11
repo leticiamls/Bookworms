@@ -6,13 +6,31 @@
 //
 import SwiftUI
 
-struct HomeView: View {
-    @Environment(AppStore.self) private var store
 
+struct HomeView: View {
+    @AppStorage(BWTheme.storageKey) private var theme: BWTheme = .green
+    @Environment(AppStore.self) private var store
+    @State private var isShowingResult = false
+    
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    if store.isChallengeFinished {
+                        Button { isShowingResult = true } label: {
+                            HStack {
+                                Image(systemName: "flag.checkered")
+                                Text("Desafio encerrado! Ver resultado")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(.bwBold(16))
+                            .foregroundStyle(.white)
+                            .padding(16)
+                            .background(.bwPink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if let challenge = store.activeChallenge {
                         VStack(spacing: 12) {
                             ChallengeCardView(
@@ -23,7 +41,7 @@ struct HomeView: View {
 
                             VStack(alignment: .trailing, spacing: 6) {
                                 ProgressView(value: challenge.timeProgress())
-                                    .tint(.bwGreen)
+                                    .tint(theme.accent)
                                 Text(challenge.daysRemainingText)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -41,6 +59,9 @@ struct HomeView: View {
             .background(.bwBackground)
             .navigationDestination(for: CheckIn.self) { checkIn in
                 PostDetailView(checkIn: checkIn)
+            }
+            .fullScreenCover(isPresented: $isShowingResult) {
+                ChallengeFinishedView()
             }
         }
     }

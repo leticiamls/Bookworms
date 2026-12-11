@@ -11,11 +11,7 @@ struct BookCardView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "book.closed.fill")
-                .font(.title2)
-                .foregroundStyle(.white)
-                .frame(width: 48, height: 64)
-                .background(.bwGreen, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            BookCoverView(url: book.coverURL)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(book.title)

@@ -29,12 +29,14 @@ struct AddCheckInSheet: View {
 
                     field("Título") {
                         TextField("Mais um capítulo pra conta", text: $viewModel.postTitle)
+                            .bwMaxLength($viewModel.postTitle, 40)
                             .bwInput()
                     }
 
                     field("Descrição (opcional)") {
                         TextField("Um trecho que ficou com você…", text: $viewModel.quote, axis: .vertical)
                             .lineLimit(1...4)
+                            .bwMaxLength($viewModel.quote, 280)
                             .bwInput()
                     }
 
@@ -46,6 +48,17 @@ struct AddCheckInSheet: View {
                             .bwInput()
                         if viewModel.showsPagesError {
                             Text("Digite um número entre 1 e 2000.")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    
+                    field("Tempo de leitura (opcional)") {
+                        TextField("Quantos minutos? Ex.: 45", text: $viewModel.minutesText)
+                            .keyboardType(.numberPad)
+                            .bwInput()
+                        if viewModel.showsMinutesError {
+                            Text("Digite um número entre 1 e 1440.")
                                 .font(.caption)
                                 .foregroundStyle(.red)
                         }
@@ -212,7 +225,8 @@ struct AddCheckInSheet: View {
         return StickerContent(
             userName: store.currentUser?.name ?? "Leitor",
             pages: pages,
-            book: book
+            book: book,
+            minutes: viewModel.readingMinutes
         )
     }
 
@@ -222,6 +236,10 @@ struct AddCheckInSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Seu sticker").font(labelFont)
                 StickerView(content: content)
+                    .scaleEffect(0.6)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 340)
+                    .background(.bwBlue, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 if let stickerImage {
                     ShareLink(
                         item: stickerImage,
@@ -241,7 +259,7 @@ struct AddCheckInSheet: View {
             return
         }
         let renderer = ImageRenderer(
-            content: StickerView(content: content).frame(width: 340)
+            content: StickerView(content: content).frame(width: 360).padding(24)
         )
         renderer.scale = displayScale
         if let uiImage = renderer.uiImage {

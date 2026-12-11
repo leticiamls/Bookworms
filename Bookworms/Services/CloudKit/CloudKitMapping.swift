@@ -108,8 +108,10 @@ nonisolated extension CheckIn {
                   bookTitle: bookTitle,
                   bookAuthor: record["bookAuthor"] as? String,
                   bookTotalPages: record["bookTotalPages"] as? Int,
+                  bookCoverURL: (record["bookCoverURL"] as? String).flatMap(URL.init(string:)),
                   postTitle: record["postTitle"] as? String,
                   pagesRead: pagesRead,
+                  readingMinutes: record["readingMinutes"] as? Int,
                   quote: record["quote"] as? String,
                   photoData: record.assetData("photo"),
                   createdAt: createdAt)
@@ -123,8 +125,10 @@ nonisolated extension CheckIn {
         record["bookTitle"] = bookTitle
         record["bookAuthor"] = bookAuthor
         record["bookTotalPages"] = bookTotalPages
+        record["bookCoverURL"] = bookCoverURL?.absoluteString
         record["postTitle"] = postTitle
         record["pagesRead"] = pagesRead
+        record["readingMinutes"] = readingMinutes
         record["quote"] = quote
         record["photo"] = CKAsset.make(from: photoData)
         record["createdAt"] = createdAt

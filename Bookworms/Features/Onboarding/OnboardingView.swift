@@ -47,6 +47,7 @@ struct OnboardingView: View {
                             .submitLabel(.done)
                             .onSubmit { if canContinue { submit() } }
                             .bwInput()
+                            .bwMaxLength($name, 20)
                     }
 
                     if let errorMessage {

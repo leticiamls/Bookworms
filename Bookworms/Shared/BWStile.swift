@@ -76,7 +76,14 @@ extension View {
                     .stroke(Color(.systemGray4))
             )
     }
-
+    /// Corta o texto quando passa do limite.
+    func bwMaxLength(_ text: Binding<String>, _ max: Int) -> some View {
+        onChange(of: text.wrappedValue) { _, newValue in
+            if newValue.count > max {
+                text.wrappedValue = String(newValue.prefix(max))
+            }
+        }
+    }
 }
 // MARK: - Voltar
 

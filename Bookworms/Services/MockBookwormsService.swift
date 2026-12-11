@@ -155,6 +155,12 @@ actor MockBookwormsService: BookWormsServiceProtocol {
         return challenges[index]
     }
     
+    func leaveChallenge(challengeID: UUID, userID: UUID) async throws {
+        guard let index = challenges.firstIndex(where: { $0.id == challengeID }) else { return }
+        challenges[index].members.removeAll { $0.id == userID }
+        persist()
+    }
+    
     func fetchCheckIns(challengeID: UUID) async throws -> [CheckIn] {
         checkIns.filter { $0.challengeID == challengeID }
     }
@@ -163,6 +169,12 @@ actor MockBookwormsService: BookWormsServiceProtocol {
         checkIns.insert(checkIn, at: 0)
         persist()
         return checkIn
+    }
+    
+    func deleteCheckIn(id: UUID) async throws {
+        checkIns.removeAll { $0.id == id }
+        comments.removeAll { $0.checkInID == id }
+        persist()
     }
     
     func fetchComments(checkInID: UUID) async throws -> [Comment] {

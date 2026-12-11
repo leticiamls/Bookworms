@@ -12,6 +12,7 @@ enum MainTab: Hashable {
 
 struct MainTabView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: MainTab = .home
     @State private var isShowingCamera = false
     @State private var capturedPhoto: CapturedPhoto?
@@ -38,7 +39,7 @@ struct MainTabView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if !store.isViewingPost {
+            if !store.isViewingPost && !store.isChallengeFinished {
                 NewCheckInButton { isShowingCamera = true }
                     .padding(.trailing, 20)
                     .padding(.bottom, 84)
@@ -59,6 +60,11 @@ struct MainTabView: View {
             AddCheckInSheet(initialPhoto: photo.data) { selectedTab = .home }
         }
         .task { await ReminderService.scheduleDailyReminder() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await store.refresh() }
+            }
+        }
     }
 }
 

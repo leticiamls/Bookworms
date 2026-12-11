@@ -6,62 +6,69 @@
 //
 import SwiftUI
 
-/// Os dados que aparecem no sticker. Hashable para sabermos quando renderizar de novo.
 struct StickerContent: Hashable {
     let userName: String
     let pages: Int
     let book: Book
+    var minutes: Int? = nil
 }
 
 struct StickerView: View {
     let content: StickerContent
+    private let cream = Color(red: 0.98, green: 0.97, blue: 0.95)
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "book.closed.fill")
-                .font(.title)
-                .foregroundStyle(.bwBlue)
-                .frame(width: 56, height: 76)
-                .background(.bwYellow, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        VStack(spacing: 28) {
+            stat("Páginas Lidas", "\(content.pages) \(content.pages == 1 ? "página" : "páginas")")
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("BOOKWORMS / \(content.userName.uppercased())")
-                    .font(.caption.weight(.semibold))
-                    .opacity(0.85)
-                    .lineLimit(1)
-
-                Text("\(content.pages) \(content.pages == 1 ? "PÁGINA" : "PÁGINAS")")
-                    .font(.system(size: 30, weight: .black, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-
-                Text(bookLine)
-                    .font(.footnote)
-                    .opacity(0.9)
-                    .lineLimit(1)
+            if let minutes = content.minutes, minutes > 0 {
+                stat("Pace", "\(pace(minutes)) pag/h")
+                stat("Tempo", timeText(minutes))
             }
 
-            Spacer(minLength: 0)
+            Image("bwWorm")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 200)
+                .padding(.vertical, 20)
+
+            Text("BOOKWORMS")
+                .font(.bwDisplay(52))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
         }
-        .foregroundStyle(.white)
-        .padding(16)
-        .frame(maxWidth: .infinity)
-        .background(.bwBlue, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .foregroundStyle(cream)
+        .multilineTextAlignment(.center)
     }
 
-    private var bookLine: String {
-        if let author = content.book.author {
-            return "\(content.book.title) · \(author)"
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 0) {
+            Text(label).font(.bwBody(32))
+            Text(value)
+                .font(.bwDisplay(40))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
-        return content.book.title
+    }
+
+    private func pace(_ minutes: Int) -> Int {
+        Int((Double(content.pages) / Double(minutes) * 60).rounded())
+    }
+
+    private func timeText(_ minutes: Int) -> String {
+        let h = minutes / 60, m = minutes % 60
+        if h == 0 { return "\(m)min" }
+        return m == 0 ? "\(h)h" : "\(h)h \(m)min"
     }
 }
 
 #Preview {
     StickerView(content: StickerContent(
-        userName: "Letícia Marreiro",
-        pages: 24,
-        book: Book(title: "O Cortiço", author: "Aluísio Azevedo")
+        userName: "Letícia",
+        pages: 123,
+        book: Book(title: "O Cortiço", author: "Aluísio Azevedo"),
+        minutes: 116
     ))
     .padding()
+    .background(.bwBlue)
 }

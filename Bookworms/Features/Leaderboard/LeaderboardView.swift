@@ -8,7 +8,8 @@ import SwiftUI
 
 struct LeaderboardView: View {
     @Environment(AppStore.self) private var store
-
+    @State private var selectedUser: User?
+    
     var body: some View {
         let ranking = store.leaderboard
 
@@ -22,7 +23,7 @@ struct LeaderboardView: View {
                         .minimumScaleFactor(0.6)
                         .padding(.horizontal, 20)
 
-                    PodiumView(top3: Array(ranking.prefix(3)))
+                    PodiumView(top3: Array(ranking.prefix(3))) { selectedUser = $0 }
                 }
                 .padding(.top, 16)
                 .frame(maxWidth: .infinity)
@@ -31,7 +32,8 @@ struct LeaderboardView: View {
                 LazyVStack(spacing: 12) {
                     ForEach(ranking.dropFirst(3)) { stats in
                         LeaderboardRow(stats: stats)
-                    }
+                            .contentShape(Rectangle())
+                            .onTapGesture { selectedUser = stats.user }                    }
                 }
                 .padding(.horizontal, 30)
                 .padding(.top, 24)
@@ -41,6 +43,12 @@ struct LeaderboardView: View {
                     in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
                 )
             }
+        }
+        .refreshable { await store.refresh() }
+        .task { await store.refresh() }
+        .sheet(item: $selectedUser) { user in
+            ProfileView(user: user)
+                .presentationDragIndicator(.visible)
         }
         .contentMargins(.bottom, 80, for: .scrollContent)
         .background {
@@ -57,6 +65,7 @@ struct LeaderboardView: View {
 
 private struct PodiumView: View {
     let top3: [ParticipantStats]
+    let onSelect: (User) -> Void
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 14) {
@@ -97,6 +106,8 @@ private struct PodiumView: View {
                 )
         }
         .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { if let stats { onSelect(stats.user) } }
     }
 
     private func firstName(of user: User) -> String {

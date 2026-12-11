@@ -82,6 +82,15 @@ actor CloudKitBookwormsService: BookWormsServiceProtocol {
         }
         return challenge
     }
+    
+    func leaveChallenge(challengeID: UUID, userID: UUID) async throws {
+        let name = "\(challengeID.uuidString)-\(userID.uuidString)"
+        do {
+            _ = try await database.modifyRecords(saving: [], deleting: [CKRecord.ID(recordName: name)])
+        } catch let error as CKError {
+            throw BookwormsError(error)
+        }
+    }
 
     // MARK: - Check-in
 
@@ -95,6 +104,17 @@ actor CloudKitBookwormsService: BookWormsServiceProtocol {
     func createCheckIn(_ checkIn: CheckIn) async throws -> CheckIn {
         try await save([checkIn.makeRecord()])
         return checkIn
+    }
+    
+    func deleteCheckIn(id: UUID) async throws {
+        do {
+            _ = try await database.modifyRecords(
+                saving: [],
+                deleting: [CKRecord.ID(recordName: id.uuidString)]
+            )
+        } catch let error as CKError {
+            throw BookwormsError(error)
+        }
     }
 
     // MARK: - Comentários

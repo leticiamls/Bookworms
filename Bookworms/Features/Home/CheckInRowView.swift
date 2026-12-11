@@ -10,6 +10,7 @@ import UIKit
 struct CheckInRowView: View {
     let checkIn: CheckIn
     let author: User?
+    @AppStorage(BWTheme.storageKey) private var theme: BWTheme = .green
     
     var body: some View {
         HStack(spacing: 12) {
@@ -29,7 +30,7 @@ struct CheckInRowView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.bwCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(theme.tint, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
     
     /// Por enquanto: citação ou livro. No passo 1.5 o título do post entra primeiro.

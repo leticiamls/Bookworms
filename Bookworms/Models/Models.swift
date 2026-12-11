@@ -32,6 +32,8 @@ struct Challenge: Identifiable, Codable, Hashable, Sendable {
         return max(0, days)
     }
     
+    var isFinished: Bool { Date.now >= endDate }
+    
     func timeProgress(at now: Date = .now) -> Double {
         let total = endDate.timeIntervalSince(startDate)
         guard total > 0 else { return 1 }
@@ -46,8 +48,10 @@ struct CheckIn: Identifiable, Codable, Hashable, Sendable {
     var bookTitle: String
     var bookAuthor: String? = nil
     var bookTotalPages: Int? = nil
+    var bookCoverURL: URL? = nil
     var postTitle: String? = nil
     var pagesRead: Int
+    var readingMinutes: Int? = nil
     var quote: String?
     var photoData: Data?
     let createdAt: Date
@@ -134,10 +138,13 @@ struct Book: Hashable, Codable, Sendable {
     var title: String
     var author: String?
     var totalPages: Int? = nil
+    var coverURL: URL? = nil
 }
 
 extension CheckIn {
-    var book: Book { Book(title: bookTitle, author: bookAuthor, totalPages: bookTotalPages) }
+    var book: Book {
+        Book(title: bookTitle, author: bookAuthor, totalPages: bookTotalPages, coverURL: bookCoverURL)
+    }
 }
 
 extension Challenge {

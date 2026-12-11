@@ -16,6 +16,9 @@ struct PostDetailView: View {
     @State private var newComment = ""
     @State private var isSending = false
     @State private var commentError: String?
+    @State private var isConfirmingDelete = false
+    @State private var deleteError: String?
+    @State private var shownProfile: User?
 
     var body: some View {
         ScrollView {
@@ -42,6 +45,23 @@ struct PostDetailView: View {
         }
         .onAppear { store.isViewingPost = true }
         .onDisappear { store.isViewingPost = false }
+        .confirmationDialog("Apagar este check-in?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Apagar", role: .destructive, action: delete)
+        } message: {
+            Text("As páginas saem do ranking. Isso não pode ser desfeito.")
+        }
+        .alert("Não foi possível apagar", isPresented: Binding(
+            get: { deleteError != nil },
+            set: { if !$0 { deleteError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteError ?? "")
+        }
+        .sheet(item: $shownProfile) { user in
+            ProfileView(user: user)
+                .presentationDragIndicator(.visible)
+        }
     }
 
     // MARK: - Post
@@ -60,6 +80,16 @@ struct PostDetailView: View {
                 .font(.custom("Nunito-Bold", size: 22, relativeTo: .title2))
 
             Spacer()
+
+            if checkIn.userID == store.currentUser?.id {
+                Button { isConfirmingDelete = true } label: {
+                    Image(systemName: "trash")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.red)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Apagar check-in")
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
@@ -76,6 +106,8 @@ struct PostDetailView: View {
                     .lineLimit(1)
                 Spacer()
             }
+            .contentShape(Rectangle())
+            .onTapGesture { shownProfile = author }
             Text(timeText(for: checkIn.createdAt))
                 .font(.custom("Nunito-Regular", size: 13, relativeTo: .caption))
                 .foregroundStyle(.secondary)
@@ -216,6 +248,7 @@ struct PostDetailView: View {
             HStack(spacing: 12) {
                 TextField("Faça um comentário…", text: $newComment, axis: .vertical)
                     .lineLimit(1...4)
+                    .bwMaxLength($newComment, 300)
                     .font(.custom("Nunito-Regular", size: 16, relativeTo: .body))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
@@ -253,6 +286,17 @@ struct PostDetailView: View {
                 commentError = error.localizedDescription
             }
             isSending = false
+        }
+    }
+    
+    private func delete() {
+        Task {
+            do {
+                try await store.deleteCheckIn(checkIn)
+                dismiss()
+            } catch {
+                deleteError = error.localizedDescription
+            }
         }
     }
 }

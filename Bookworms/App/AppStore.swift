@@ -52,6 +52,16 @@ final class AppStore {
         await enterChallenge(challenge)
     }
     
+    var isChallengeFinished: Bool { activeChallenge?.isFinished ?? false }
+
+    func leaveChallenge() async throws {
+        guard let user = currentUser, let challenge = activeChallenge else { return }
+        try await service.leaveChallenge(challengeID: challenge.id, userID: user.id)
+        activeChallenge = nil
+        checkIns = []
+        route = .noChallenge
+    }
+    
     func handleIncomingURL(_ url: URL) async {
         guard let code = InviteHelper.extractCode(from: url) else { return }
 
@@ -102,6 +112,20 @@ final class AppStore {
         }
         route = .noChallenge
     }
+    
+    func updateProfile(name: String, avatarData: Data?) async throws {
+        guard var user = currentUser else { return }
+        user.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        user.avatarData = avatarData
+
+        let saved = try await service.saveUser(user)
+        currentUser = saved
+
+        // Atualiza também a lista de membros, para o feed e o ranking mudarem na hora
+        if let index = activeChallenge?.members.firstIndex(where: { $0.id == saved.id }) {
+            activeChallenge?.members[index] = saved
+        }
+    }
 
     func enterChallenge(_ challenge: Challenge) async {
         activeChallenge = challenge
@@ -112,6 +136,7 @@ final class AppStore {
     func addCheckIn(
         book: Book,
         pagesRead: Int,
+        readingMinutes: Int?,
         postTitle: String?,
         quote: String?,
         photoData: Data?
@@ -126,8 +151,10 @@ final class AppStore {
             bookTitle: book.title,
             bookAuthor: book.author.nilIfBlank,
             bookTotalPages: book.totalPages,
+            bookCoverURL: book.coverURL,
             postTitle: postTitle.nilIfBlank,
             pagesRead: pagesRead,
+            readingMinutes: readingMinutes,
             quote: quote.nilIfBlank,
             photoData: photoData,
             createdAt: .now
@@ -135,6 +162,12 @@ final class AppStore {
         let saved = try await service.createCheckIn(draft)
         checkIns.insert(saved, at: 0)
         return saved
+    }
+    
+    func deleteCheckIn(_ checkIn: CheckIn) async throws {
+        guard checkIn.userID == currentUser?.id else { return }
+        try await service.deleteCheckIn(id: checkIn.id)
+        checkIns.removeAll { $0.id == checkIn.id }
     }
 
     // MARK: - Dados Derivados (Alimentam Home, Leaderboard e Perfil)
@@ -184,6 +217,14 @@ final class AppStore {
     var currentUserStats: ParticipantStats? {
         guard let id = currentUser?.id else { return nil }
         return leaderboard.first { $0.user.id == id }
+    }
+    
+    func stats(for userID: UUID) -> ParticipantStats? {
+        leaderboard.first { $0.user.id == userID }
+    }
+
+    func readingDays(for userID: UUID) -> Set<Date> {
+        Set(checkIns.filter { $0.userID == userID }.map(\.dayBucket))
     }
 
     /// Dias lidos pelo usuário atual (para destacar no calendário do Perfil)
